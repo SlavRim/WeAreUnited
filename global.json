@@ -1,0 +1,10 @@
+{
+  "sdk": {
+    "version": "10.0.405",
+    "rollForward": "latestFeature",
+    "allowPrerelease": false
+  },
+  "msbuild-sdks": {
+    "SlavRim.ModSdk": "0.2.5"
+  }
+}

@@ -1,13 +1,8 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="SlavRim.ModSdk">
 
-	<PropertyGroup>
-		<Configurations />
-	</PropertyGroup>
-	
-	<PropertyGroup>
-		<ModSharedProps>$(SolutionDir)Shared/Mod.props.csproj</ModSharedProps>
-	</PropertyGroup>
-	
-	<Import Project="$(ModSharedProps)" />
+    <PropertyGroup>
+        <ModName>WeAreUnited</ModName>
+        <RootNamespace>WeAreUnited</RootNamespace>
+    </PropertyGroup>
 
 </Project>

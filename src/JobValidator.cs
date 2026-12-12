@@ -65,7 +65,7 @@ public readonly ref partial struct JobValidator(Pawn Recruiter, Pawn Target)
     }
 
     public bool Recruitable =>
-#if v1_3
+#if RW_1_3
         true; 
 #else
         Target is { guest.Recruitable: true } || Settings.AllowLoyal;

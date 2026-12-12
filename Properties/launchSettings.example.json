@@ -1,0 +1,29 @@
+{
+  "profiles": {
+    "RimWorld 1.3": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Games\\RimWorld 1.3\\RimWorldWin64.exe",
+      "commandLineArgs": "-quicktest"
+    },
+    "RimWorld 1.4": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Games\\RimWorld 1.4\\RimWorldWin64.exe",
+      "commandLineArgs": "-quicktest"
+    },
+    "RimWorld 1.5": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Games\\RimWorld 1.5\\RimWorldWin64.exe",
+      "commandLineArgs": "-quicktest"
+    },
+    "RimWorld 1.6": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Games\\RimWorld 1.6\\RimWorldWin64.exe",
+      "commandLineArgs": "-quicktest"
+    },
+    "RimWorld 1.7": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Games\\RimWorld 1.7\\RimWorld.exe",
+      "commandLineArgs": "-quicktest"
+    }
+  }
+}

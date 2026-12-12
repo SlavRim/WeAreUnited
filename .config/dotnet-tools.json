@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "SlavRim.ModTool": {
+      "version": "0.2.5",
+      "commands": [
+        "rim-mod-tool"
+      ]
+    }
+  }
+}

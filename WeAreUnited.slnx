@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Solution>
+	<Configurations>
+		<BuildType Name="1.7_DEBUG" />
+		<BuildType Name="1.7" />
+		<BuildType Name="1.3_DEBUG" />
+		<BuildType Name="1.3" />
+		<BuildType Name="1.4_DEBUG" />
+		<BuildType Name="1.4" />
+		<BuildType Name="1.5_DEBUG" />
+		<BuildType Name="1.5" />
+		<BuildType Name="1.6_DEBUG" />
+		<BuildType Name="1.6" />
+	</Configurations>
+	<Folder Name="/Solution Elements/">
+		<File Path=".config/dotnet-tools.json" />
+		<File Path=".editorconfig" />
+		<File Path=".gitattributes" />
+		<File Path=".github/workflows/build.yml" />
+		<File Path=".gitignore" />
+		<File Path="AGENTS.md" />
+		<File Path="global.json" />
+		<File Path="LocalPaths.props" />
+		<File Path="README.md" />
+		<File Path="versions.json" />
+	</Folder>
+	<Project Path="src/WeAreUnited.csproj" />
+</Solution>
