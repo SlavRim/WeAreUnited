@@ -12,6 +12,8 @@ jobs:
   build:
     name: Build and verify
     runs-on: ubuntu-latest
+    outputs:
+      mod-name: ${{ steps.mod.outputs.name }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,19 +26,41 @@ jobs:
         run: dotnet tool restore
 
       - name: Check generated version files
-        run: dotnet tool run rim-mod-tool -- sync-versions --check
+        run: dotnet tool run rim-mod-tool -- sync --check
 
       - name: Build and verify all versions
-        run: dotnet tool run rim-mod-tool -- verify --release
+        run: dotnet tool run rim-mod-tool -- verify
+
+      # ModName as MSBuild evaluates it, so renaming the mod needs no workflow changes.
+      - name: Resolve mod name
+        id: mod
+        run: |
+          shopt -s nullglob
+          projects=(src/*.csproj)
+          if [ "${#projects[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one .csproj in src/, found ${#projects[@]}."
+            exit 1
+          fi
+
+          name="$(dotnet msbuild "${projects[0]}" -nologo -getProperty:ModName)"
+          if [ -z "$name" ]; then
+            echo "::error::Could not evaluate ModName for ${projects[0]}."
+            exit 1
+          fi
+
+          echo "Mod name: $name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
 
       - name: Package universal mod zip
-        run: dotnet tool run rim-mod-tool -- package --artifacts build/WeAreUnited --output WeAreUnited.zip
+        env:
+          MOD_NAME: ${{ steps.mod.outputs.name }}
+        run: dotnet tool run rim-mod-tool -- package --output "$MOD_NAME.zip"
 
       - name: Upload mod zip
         uses: actions/upload-artifact@v4
         with:
-          name: WeAreUnited
-          path: WeAreUnited.zip
+          name: ${{ steps.mod.outputs.name }}
+          path: ${{ steps.mod.outputs.name }}.zip
           if-no-files-found: error
 
   release:
@@ -53,4 +77,4 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/WeAreUnited/WeAreUnited.zip
+          files: artifacts/${{ needs.build.outputs.mod-name }}/${{ needs.build.outputs.mod-name }}.zip

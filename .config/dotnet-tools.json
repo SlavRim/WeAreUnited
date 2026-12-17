@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "SlavRim.ModTool": {
-      "version": "0.2.5",
+      "version": "0.3.2",
       "commands": [
         "rim-mod-tool"
       ]
