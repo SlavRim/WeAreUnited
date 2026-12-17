@@ -2,6 +2,8 @@
 
 public class UniteComp : ThingComp
 {
+#if RW_1_6_OR_GREATER
+    // Before 1.6 this is only called for things in the exact clicked cell; see FloatMenuPatch.
     public override IEnumerable<FloatMenuOption> CompFloatMenuOptions(Pawn selPawn)
     {
         var options = base.CompFloatMenuOptions(selPawn);
@@ -23,6 +25,7 @@ public class UniteComp : ThingComp
         
         return options;
     }
+#endif
     
     public static FloatMenuOption? GetMenuOption(Pawn? pawn, Pawn? target)
     {

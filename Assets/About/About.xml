@@ -10,6 +10,43 @@
 		<li>1.6</li>
 		<li>1.7</li>
 	</supportedVersions>
+	<modDependenciesByVersion>
+		<v1.3>
+			<li>
+				<packageId>brrainz.harmony</packageId>
+				<displayName>Harmony</displayName>
+				<steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+				<downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+			</li>
+		</v1.3>
+		<v1.4>
+			<li>
+				<packageId>brrainz.harmony</packageId>
+				<displayName>Harmony</displayName>
+				<steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+				<downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+			</li>
+		</v1.4>
+		<v1.5>
+			<li>
+				<packageId>brrainz.harmony</packageId>
+				<displayName>Harmony</displayName>
+				<steamWorkshopUrl>steam://url/CommunityFilePage/2009463077</steamWorkshopUrl>
+				<downloadUrl>https://github.com/pardeike/HarmonyRimWorld/releases/latest</downloadUrl>
+			</li>
+		</v1.5>
+	</modDependenciesByVersion>
+	<loadAfterByVersion>
+		<v1.3>
+			<li>brrainz.harmony</li>
+		</v1.3>
+		<v1.4>
+			<li>brrainz.harmony</li>
+		</v1.4>
+		<v1.5>
+			<li>brrainz.harmony</li>
+		</v1.5>
+	</loadAfterByVersion>
 	<description>Unite with others, together We Are United!
 
 "We Are United" formerly "Family Reunion" - allows you to recruit pawns who are related to your colonist or has no home.
@@ -17,7 +54,6 @@
 Usage:
 
 Right-click on the pawn with selected colonist and 'Ask to unite'.
-[Sometimes option doesn't appear, just try a few more times in a different parts of texture]
 
 When you 'Ask to unite', selected colonist will try to recruit targeted pawn with some chance.
 

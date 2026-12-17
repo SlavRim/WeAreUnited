@@ -5,4 +5,9 @@
         <RootNamespace>WeAreUnited</RootNamespace>
     </PropertyGroup>
 
+    <!-- 1.3-1.5 build the float menu from the clicked cell only; patched to detect pawns like 1.6+ does. -->
+    <ItemGroup Condition="'$(GameVersion)' != '' and $([MSBuild]::VersionLessThan('$(GameVersion)', '1.6'))">
+        <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" PrivateAssets="all" />
+    </ItemGroup>
+
 </Project>

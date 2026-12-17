@@ -4,8 +4,7 @@
 
 ### Usage:
 
-Right-click on the pawn with selected colonist and 'Ask to unite'.<br/>
-[Sometimes option doesn't appear, just try a few more times in a different parts of texture]
+Right-click on the pawn with selected colonist and 'Ask to unite'.
 
 When you 'Ask to unite', selected colonist will try to recruit targeted pawn with some chance.
 
