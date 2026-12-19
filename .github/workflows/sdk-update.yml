@@ -1,0 +1,428 @@
+name: sdk-update
+
+# Keeps a mod on the latest SlavRim.ModSdk / SlavRim.ModTool. Opt-in, through the Actions
+# variable SDK_UPDATE_CHECK, set in the repository or once for a whole organization (a
+# repository value overrides the organization's):
+#
+#   (unset)  Nothing runs on a schedule. A manual run (Actions > sdk-update > Run workflow)
+#            lists newer versions in its summary.
+#   issue    report job, weekly: keeps one "SDK update available" issue open while a newer
+#            version exists and closes it once the pins are current. Closing it by hand skips
+#            that version until a newer one is out. Needs no secrets.
+#   pr       update job: pins the new version, regenerates files, verifies the build, and opens
+#            an "Update SDK to X" PR. Runs weekly, by hand, and right after a release when the
+#            ModSdk release workflow notifies the repository.
+#   merge    as pr, then merges the PR once its CI passes: squashed (or rebased, if squash
+#            merges are disabled) into one commit, or with a merge commit for an sdk/<version>
+#            branch (see below).
+#
+# The update job works best with a GitHub App (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY)
+# installed on the repository with Contents and Pull requests read/write; the ModSdk release
+# notifies every repository the app is installed on. Without the app it falls back to
+# GITHUB_TOKEN, but GitHub then starts no CI on the PR (close and reopen it to run CI), so
+# merge mode cannot merge, and "Allow GitHub Actions to create and approve pull requests" must
+# be enabled. To merge past a ruleset that requires approvals, add the app as a bypass actor:
+# auto-merge ignores bypasses, so the job merges by itself once CI passes.
+#
+# Changes a release needs beyond the pins (prepared and tested against the new SDK before it
+# was published) go on a branch named sdk/<version>, e.g. sdk/0.4.0: the update job then
+# commits onto that branch and proposes it, so they land together with the pin bump. Merge
+# mode merges such a branch with a merge commit, so its commits stay reachable from main.
+
+on:
+  repository_dispatch:
+    types: [ sdk-released ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to pin (empty = latest on NuGet)
+        required: false
+  schedule:
+    - cron: "0 6 * * 1"
+
+concurrency:
+  group: sdk-update
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Report SDK updates
+    # Weekly in issue mode; a manual run when no update mode is set. Not on release
+    # notifications: NuGet search lags a fresh release, and the weekly run catches up.
+    if: >-
+      github.event_name != 'repository_dispatch'
+      && (vars.SDK_UPDATE_CHECK == 'issue'
+          || (github.event_name == 'workflow_dispatch'
+              && vars.SDK_UPDATE_CHECK != 'pr' && vars.SDK_UPDATE_CHECK != 'merge'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      TITLE: SDK update available
+      MODE: ${{ vars.SDK_UPDATE_CHECK }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore local tool
+        run: dotnet tool restore
+
+      - name: Check pins
+        id: check
+        run: |
+          set +e
+          output="$(dotnet tool run rim-mod-tool -- update --check 2>&1)"
+          code=$?
+          set -e
+          echo "$output"
+
+          if [ "$code" = 0 ]; then
+            status=current
+            echo "SlavRim.ModSdk and SlavRim.ModTool pins are up to date." >> "$GITHUB_STEP_SUMMARY"
+          elif grep -q "out of date" <<< "$output"; then
+            status=outdated
+            changes="$(sed -n '/out of date:/,$p' <<< "$output" | grep '^  ' | sed 's/^ *//')"
+            # The newest version offered; an issue dismissed for it (or a newer one) stays closed.
+            target="$(grep -o -- '-> [^ ]*$' <<< "$changes" | cut -c4- | sort -V | tail -n1)"
+            echo "target=$target" >> "$GITHUB_OUTPUT"
+            {
+              echo "A newer SlavRim.ModSdk / SlavRim.ModTool is published:"
+              echo
+              sed 's/^/- /' <<< "$changes"
+              echo
+              echo "Update, regenerate, and check the build:"
+              echo
+              echo '```'
+              echo "dotnet tool run rim-mod-tool update"
+              echo "dotnet tool run rim-mod-tool sync"
+              echo "dotnet tool run rim-mod-tool verify"
+              echo '```'
+              echo
+              echo "Release notes: https://github.com/SlavRim/ModSdk/releases"
+              echo
+              echo "_Reported by the sdk-update workflow; it closes this issue once the pins are current._"
+              echo "_To skip $target, close this issue: it is reported again only when a newer version is out._"
+              echo
+              echo "<!-- sdk-update-version: $target -->"
+            } > "$RUNNER_TEMP/body.md"
+            {
+              echo "### $TITLE"
+              sed 's/^/- /' <<< "$changes"
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r line; do
+              echo "::warning title=$TITLE::$line"
+            done <<< "$changes"
+          else
+            # A NuGet outage must not turn a weekly report red.
+            echo "::warning::Could not check for SDK updates."
+            status=unknown
+          fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+
+          if [ "$MODE" != issue ]; then
+            {
+              echo
+              echo "_Set the Actions variable \`SDK_UPDATE_CHECK\` (in this repository or its organization)"
+              echo "to \`issue\` to track available updates in an issue weekly, or to \`pr\` / \`merge\` to"
+              echo "update automatically. See the comment at the top of sdk-update.yml._"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Report
+        if: steps.check.outputs.status != 'unknown' && vars.SDK_UPDATE_CHECK == 'issue'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          STATUS: ${{ steps.check.outputs.status }}
+          TARGET: ${{ steps.check.outputs.target }}
+        run: |
+          # Issues may be disabled; the warnings above still show the update.
+          existing="$(gh issue list --state open --limit 100 --json number,title \
+            --jq "map(select(.title == env.TITLE)) | .[0].number // empty")" || {
+            echo "::warning::Could not list issues; are they enabled?"
+            exit 0
+          }
+
+          if [ "$STATUS" = current ]; then
+            if [ -n "$existing" ]; then
+              gh issue close "$existing" --comment "The SDK and tool pins are up to date."
+            fi
+            exit 0
+          fi
+
+          if [ -n "$existing" ]; then
+            gh issue edit "$existing" --body-file "$RUNNER_TEMP/body.md"
+            exit 0
+          fi
+
+          # The most recently closed report. If it already offered this version (or a newer
+          # one), it was closed to skip it: stay quiet until a newer version is published.
+          # (An issue this workflow closed because the pins were current offered an older one.)
+          dismissed="$(gh issue list --state closed --limit 100 --json title,body,closedAt \
+            --jq "map(select(.title == env.TITLE)) | sort_by(.closedAt) | last | .body // empty" \
+            | sed -n 's/.*<!-- sdk-update-version: \([^ ]*\) -->.*/\1/p' | tail -n1)"
+          if [ -n "$dismissed" ] \
+             && [ "$(printf '%s\n%s\n' "$dismissed" "$TARGET" | sort -V | tail -n1)" = "$dismissed" ]; then
+            echo "::notice::An issue for $dismissed was closed; not reporting $TARGET again."
+            exit 0
+          fi
+
+          gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" \
+            || echo "::warning::Could not open an issue."
+
+  update:
+    name: Update SDK pins
+    if: vars.SDK_UPDATE_CHECK == 'pr' || vars.SDK_UPDATE_CHECK == 'merge'
+    runs-on: ubuntu-latest
+    # Used only by the GITHUB_TOKEN fallback; an app token carries the app's own permissions.
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Scheduled runs carry no repository in their event, but always run on the default branch.
+      BASE: ${{ github.event.repository.default_branch || github.ref_name }}
+      UPDATE: sdk-update
+      MODE: ${{ vars.SDK_UPDATE_CHECK }}
+    steps:
+      - name: Create app token
+        id: app
+        if: vars.SDK_BOT_APP_ID != ''
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.SDK_BOT_APP_ID }}
+          private-key: ${{ secrets.SDK_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ steps.app.outputs.token || github.token }}
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        id: version
+        env:
+          REQUESTED: ${{ github.event.client_payload.version || inputs.version }}
+        run: |
+          version="$REQUESTED"
+          if [ -z "$version" ]; then
+            # The latest stable tool; the SDK and tool always share a version.
+            version="$(curl -fsS 'https://api.nuget.org/v3-flatcontainer/slavrim.modtool/index.json' \
+              | jq -r '[.versions[] | select(test("-") | not)] | last // empty')"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,3}(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid or missing version: '$version'"
+            exit 1
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Select branch
+        id: branch
+        env:
+          NEXT: sdk/${{ steps.version.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --heads origin "$NEXT" > /dev/null; then
+            git checkout -B "$NEXT" "origin/$NEXT"
+            echo "name=$NEXT" >> "$GITHUB_OUTPUT"
+          else
+            git checkout -B "$UPDATE" "origin/$BASE"
+            echo "name=$UPDATE" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Never downgrade (NuGet's latest can trail a pin committed ahead of a release), and skip
+      # the build when main already pins the version and no sdk/<version> branch awaits merging.
+      - name: Compare with current pin
+        id: pin
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          current="$(jq -r '.tools | to_entries[] | select(.key | ascii_downcase == "slavrim.modtool") | .value.version' .config/dotnet-tools.json)"
+          echo "Pinned: ${current:-none}; target: $VERSION"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+
+          skip=false
+          if [ -n "$current" ] && [ "$current" != "$VERSION" ] \
+             && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" = "$current" ]; then
+            echo "::notice::$BRANCH already pins $current, newer than $VERSION; nothing to do."
+            skip=true
+          elif [ "$current" = "$VERSION" ] && [ "$BRANCH" = "$UPDATE" ]; then
+            echo "::notice::Already on $VERSION; nothing to do."
+            skip=true
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      # A pushed version shows up in NuGet's endpoints one at a time over several minutes, and
+      # each CDN edge catches up separately: being listed does not mean the package downloads
+      # yet. Wait until every endpoint restore uses serves it.
+      - name: Wait for NuGet
+        if: steps.pin.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          lower="$(echo "$VERSION" | tr '[:upper:]' '[:lower:]')"
+          for attempt in $(seq 1 60); do
+            missing=""
+            for id in slavrim.modsdk slavrim.modtool; do
+              base="https://api.nuget.org/v3-flatcontainer/$id"
+              curl -fsS "$base/index.json" | jq -e --arg v "$lower" '.versions | index($v)' > /dev/null \
+                || missing="$missing $id(listing)"
+              curl -fsSIL -o /dev/null "$base/$lower/$id.$lower.nupkg" || missing="$missing $id(nupkg)"
+              curl -fsSIL -o /dev/null "$base/$lower/$id.nuspec" || missing="$missing $id(nuspec)"
+              curl -fsSIL -o /dev/null "https://api.nuget.org/v3/registration5-gz-semver2/$id/$lower.json" \
+                || missing="$missing $id(registration)"
+            done
+            if [ -z "$missing" ]; then
+              echo "Both packages are available."
+              exit 0
+            fi
+            echo "Not on NuGet yet:$missing (attempt $attempt); waiting."
+            sleep 30
+          done
+          echo "::error::$VERSION was not fully available on NuGet within 30 minutes."
+          exit 1
+
+      # Installs the new tool first, so the steps below use the version being pinned (the pinned
+      # one may predate update --package-version or generate different files). Evaluating the
+      # project then downloads the SDK package. Both are retried: a CDN edge can still miss the
+      # package after the checks above, and NuGet's HTTP cache would replay that miss, so it is
+      # cleared before each retry.
+      - name: Pin the new version
+        if: steps.pin.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CURRENT: ${{ steps.pin.outputs.current }}
+        run: |
+          pin() {
+            if [ "$CURRENT" = "$VERSION" ]; then
+              dotnet tool restore
+            else
+              dotnet tool update SlavRim.ModTool --local --version "$VERSION"
+            fi \
+              && dotnet tool run rim-mod-tool -- update --package-version "$VERSION" \
+              && dotnet msbuild src/*.csproj -nologo -getProperty:ModName > /dev/null
+          }
+
+          for attempt in 1 2 3 4 5 6; do
+            if pin; then
+              exit 0
+            fi
+            echo "::warning::Installing $VERSION failed (attempt $attempt); retrying."
+            dotnet nuget locals http-cache --clear > /dev/null
+            sleep $((attempt * 30))
+          done
+          echo "::error::Could not install $VERSION from NuGet."
+          exit 1
+
+      - name: Regenerate files
+        if: steps.pin.outputs.skip != 'true'
+        run: dotnet tool run rim-mod-tool -- sync
+
+      - name: Build and verify all versions
+        if: steps.pin.outputs.skip != 'true'
+        run: dotnet tool run rim-mod-tool -- verify
+
+      - name: Commit and open PR
+        if: steps.pin.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          BRANCH: ${{ steps.branch.outputs.name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$BRANCH" = "$UPDATE" ] && git diff --quiet; then
+            echo "Already on $VERSION; nothing to do."
+            exit 0
+          fi
+
+          if [ -n "$APP_SLUG" ]; then
+            user_id="$(gh api "/users/${APP_SLUG}[bot]" --jq .id)"
+            git config user.name "${APP_SLUG}[bot]"
+            git config user.email "${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          fi
+
+          if ! git diff --quiet; then
+            git commit -am "Update SlavRim.ModSdk and SlavRim.ModTool to $VERSION"
+          fi
+
+          if [ "$BRANCH" = "$UPDATE" ]; then
+            git push --force origin "$BRANCH"
+          else
+            git push origin "$BRANCH"
+          fi
+
+          title="Update SDK to $VERSION"
+          body="Pins SlavRim.ModSdk and SlavRim.ModTool $VERSION and regenerates the files the new tool produces. Opened by the sdk-update workflow."
+          if [ -z "$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --head "$BRANCH" --base "$BASE" --title "$title" --body "$body" || {
+              echo "::error::Could not open the PR. Without the app, enable \"Allow GitHub Actions to create and approve pull requests\" in the repository or organization settings."
+              exit 1
+            }
+          else
+            gh pr edit "$BRANCH" --title "$title" --body "$body"
+          fi
+
+          if [ "$MODE" != merge ]; then
+            exit 0
+          fi
+          if [ -z "$APP_SLUG" ]; then
+            echo "::warning::GitHub starts no CI on a PR pushed with GITHUB_TOKEN, so it is not merged. Close and reopen it to run CI, or configure the app."
+            exit 0
+          fi
+
+          # Merge once the PR's CI passes. A ruleset bypass applies only when the bypass actor
+          # merges, never to auto-merge (which waits for approvals the bot cannot give itself),
+          # so the app merges directly: --admin makes gh send the merge as the bypass actor.
+          for attempt in $(seq 1 30); do
+            count="$(gh pr checks "$BRANCH" --json name --jq length 2> /dev/null || echo 0)"
+            [ "$count" -gt 0 ] && break
+            echo "Waiting for the PR checks to start (attempt $attempt)."
+            sleep 10
+          done
+
+          if ! gh pr checks "$BRANCH" --watch --fail-fast --interval 30; then
+            echo "::error::The PR checks failed; the PR stays open."
+            exit 1
+          fi
+
+          # The bot's own branch holds one generated commit: squash it (or rebase, if the
+          # repository disallows squash merges) to keep the default branch's history linear.
+          # An sdk/<version> branch keeps a merge commit, because ModSdk's submodule pointed
+          # at a commit on it, and squashing or rebasing would leave that commit off main.
+          if [ "$BRANCH" = "$UPDATE" ]; then
+            methods="--squash --rebase"
+          else
+            methods="--merge"
+          fi
+          merged=false
+          for method in $methods; do
+            if gh pr merge "$BRANCH" "$method" --admin; then
+              merged=true
+              break
+            fi
+            echo "::warning::Could not merge with $method."
+          done
+          if [ "$merged" != true ]; then
+            echo "::warning::Could not merge; is the app a bypass actor of the ruleset, and is the merge method allowed? Merge the PR by hand."
+            exit 0
+          fi
+
+          # Delete the merged branch (an sdk/<version> one too: the merge commit keeps its
+          # commits on main). Done separately so a failed delete is not taken for a failed merge.
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" > /dev/null \
+            || echo "::warning::Merged, but could not delete the branch $BRANCH; delete it by hand."
