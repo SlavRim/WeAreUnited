@@ -9,20 +9,33 @@ name: sdk-update
 #   issue    report job, weekly: keeps one "SDK update available" issue open while a newer
 #            version exists and closes it once the pins are current. Closing it by hand skips
 #            that version until a newer one is out. Needs no secrets.
-#   pr       update job: pins the new version, regenerates files, verifies the build, and opens
-#            an "Update SDK to X" PR. Runs weekly, by hand, and right after a release when the
-#            ModSdk release workflow notifies the repository.
-#   merge    as pr, then merges the PR once its CI passes: squashed (or rebased, if squash
-#            merges are disabled) into one commit, or with a merge commit for an sdk/<version>
-#            branch (see below).
+#   pr       update job: pins the new version, regenerates files (rim-mod-tool sync, which also
+#            brings this workflow and build.yml up to date with ExampleMod's, except one with an
+#            sdk-update.ignore or build.ignore file in the root, or on an sdk/<version> branch),
+#            verifies the build, and opens an "Update SDK to X" PR. Runs weekly, by hand, and
+#            right after a release when the ModSdk release workflow notifies the repository.
+#   merge    as pr, then lands the PR once its CI passes: as one commit on top of the default
+#            branch, or with a merge commit for an sdk/<version> branch (see below). When the
+#            default branch's last commit is itself an earlier SDK update, that commit is
+#            replaced (amended) instead, so consecutive updates leave one commit, not a tail.
 #
 # The update job works best with a GitHub App (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY)
-# installed on the repository with Contents and Pull requests read/write; the ModSdk release
-# notifies every repository the app is installed on. Without the app it falls back to
+# installed on the repository with Contents and Pull requests read/write, plus Workflows
+# read/write so the PR can carry updated workflows (without it, or with GITHUB_TOKEN, the PR
+# leaves the workflows as they are); the ModSdk release notifies every repository the app
+# is installed on. Without the app it falls back to
 # GITHUB_TOKEN, but GitHub then starts no CI on the PR (close and reopen it to run CI), so
 # merge mode cannot merge, and "Allow GitHub Actions to create and approve pull requests" must
 # be enabled. To merge past a ruleset that requires approvals, add the app as a bypass actor:
-# auto-merge ignores bypasses, so the job merges by itself once CI passes.
+# auto-merge ignores bypasses, so the job merges by itself once CI passes. Replacing the last
+# update force-pushes the default branch, so the bypass must cover force pushes too (a ruleset
+# bypass does; classic branch protection needs the app under "Allow force pushes"); without
+# it the update lands as a new commit.
+#
+# An update commit is replaced only while another ref keeps it fetchable: the job lands its
+# PR's head commit itself, so the PR's refs/pull/<n>/head does. A squash-merged update (from
+# pr mode, or an older version of this workflow) and a tagged commit are never replaced, so a
+# submodule or release pointing at them keeps working.
 #
 # Changes a release needs beyond the pins (prepared and tested against the new SDK before it
 # was published) go on a branch named sdk/<version>, e.g. sdk/0.4.0: the update job then
@@ -236,10 +249,32 @@ jobs:
           if git ls-remote --exit-code --heads origin "$NEXT" > /dev/null; then
             git checkout -B "$NEXT" "origin/$NEXT"
             echo "name=$NEXT" >> "$GITHUB_OUTPUT"
-          else
-            git checkout -B "$UPDATE" "origin/$BASE"
-            echo "name=$UPDATE" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          git checkout -B "$UPDATE" "origin/$BASE"
+          echo "name=$UPDATE" >> "$GITHUB_OUTPUT"
+
+          # In merge mode, replace the default branch's last commit when it is an earlier update
+          # this job landed: not a merge, not tagged, and kept fetchable by its PR's head ref.
+          [ "$MODE" = merge ] || exit 0
+          last="$(git rev-parse HEAD)"
+          subject="$(git log -1 --format=%s "$last")"
+          if ! [[ "$subject" =~ ^Update\ SlavRim\.ModSdk\ and\ SlavRim\.ModTool\ to\ [^\ ]+$ ]]; then
+            exit 0
+          fi
+          if [ "$(git rev-list --parents -n1 "$last" | wc -w)" != 2 ]; then
+            exit 0
+          fi
+          if [ -n "$(git tag --points-at "$last")" ]; then
+            echo "::notice::$last is tagged; the update lands as a new commit."
+            exit 0
+          fi
+          if ! git ls-remote origin | awk '$2 ~ /^refs\/pull\/[0-9]+\/head$/ { print $1 }' | grep -qx "$last"; then
+            echo "::notice::No PR ref keeps $last fetchable; the update lands as a new commit."
+            exit 0
+          fi
+          echo "::notice::Replacing the last update, $last: $subject"
+          echo "amend=$last" >> "$GITHUB_OUTPUT"
 
       # Never downgrade (NuGet's latest can trail a pin committed ahead of a release), and skip
       # the build when main already pins the version and no sdk/<version> branch awaits merging.
@@ -326,9 +361,18 @@ jobs:
           echo "::error::Could not install $VERSION from NuGet."
           exit 1
 
+      # sync also replaces the workflows with ExampleMod's latest. Not on an sdk/<version> branch:
+      # its own workflow changes, prepared for that release, would be undone.
       - name: Regenerate files
         if: steps.pin.outputs.skip != 'true'
-        run: dotnet tool run rim-mod-tool -- sync
+        env:
+          BRANCH: ${{ steps.branch.outputs.name }}
+        run: |
+          dotnet tool run rim-mod-tool -- sync
+          if [ "$BRANCH" != "$UPDATE" ] && ! git diff --quiet -- .github/workflows; then
+            echo "::notice::Keeping $BRANCH's own workflows; they are synced on later updates."
+            git checkout -- .github/workflows
+          fi
 
       - name: Build and verify all versions
         if: steps.pin.outputs.skip != 'true'
@@ -340,6 +384,7 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           BRANCH: ${{ steps.branch.outputs.name }}
+          AMEND: ${{ steps.branch.outputs.amend }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [ "$BRANCH" = "$UPDATE" ] && git diff --quiet; then
@@ -356,18 +401,47 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           fi
 
-          if ! git diff --quiet; then
-            git commit -am "Update SlavRim.ModSdk and SlavRim.ModTool to $VERSION"
+          # sync also brings the workflows up to date with ExampleMod's.
+          workflows=.github/workflows
+          workflow_changed=false
+          if ! git diff --quiet -- "$workflows"; then
+            workflow_changed=true
           fi
 
-          if [ "$BRANCH" = "$UPDATE" ]; then
-            git push --force origin "$BRANCH"
-          else
-            git push origin "$BRANCH"
+          message="Update SlavRim.ModSdk and SlavRim.ModTool to $VERSION"
+          if ! git diff --quiet; then
+            git commit -am "$message"
+          fi
+
+          push() {
+            if [ "$BRANCH" = "$UPDATE" ]; then
+              git push --force origin "$BRANCH"
+            else
+              git push origin "$BRANCH"
+            fi
+          }
+
+          # GitHub refuses a push that changes a workflow unless the token may write workflows:
+          # GITHUB_TOKEN never may, an app only with the Workflows permission. Then propose the
+          # update without the workflow changes.
+          if ! push; then
+            if [ "$workflow_changed" != true ]; then
+              exit 1
+            fi
+            echo "::warning::Could not push the updated workflows (give the app the Workflows read/write permission); proposing the update without them. Run rim-mod-tool sync locally to update them."
+            git reset -q --soft HEAD~1
+            git restore --staged --worktree --source=HEAD -- "$workflows"
+            if ! git diff --cached --quiet; then
+              git commit -m "$message"
+            fi
+            push
           fi
 
           title="Update SDK to $VERSION"
           body="Pins SlavRim.ModSdk and SlavRim.ModTool $VERSION and regenerates the files the new tool produces. Opened by the sdk-update workflow."
+          if [ -n "$AMEND" ]; then
+            body="$(printf '%s\n\n%s' "$body" "Once CI passes, the workflow replaces the previous update, $AMEND, with one commit holding both, instead of adding a commit on top of it.")"
+          fi
           if [ -z "$(gh pr list --head "$BRANCH" --base "$BASE" --state open --json number --jq '.[].number')" ]; then
             gh pr create --head "$BRANCH" --base "$BASE" --title "$title" --body "$body" || {
               echo "::error::Could not open the PR. Without the app, enable \"Allow GitHub Actions to create and approve pull requests\" in the repository or organization settings."
@@ -400,26 +474,68 @@ jobs:
             exit 1
           fi
 
-          # The bot's own branch holds one generated commit: squash it (or rebase, if the
-          # repository disallows squash merges) to keep the default branch's history linear.
-          # An sdk/<version> branch keeps a merge commit, because ModSdk's submodule pointed
-          # at a commit on it, and squashing or rebasing would leave that commit off main.
+          merged=false
           if [ "$BRANCH" = "$UPDATE" ]; then
+            # The bot's own branch holds one generated commit on top of the default branch.
+            # Land that very commit (a fast-forward, sent as the bypass actor) rather than a
+            # squashed copy, so the PR's head ref keeps it fetchable once a later update
+            # replaces it. Or replace the previous update: the same tree, committed onto that
+            # update's parent, pushed only if the default branch has not moved since.
+            if [ -n "$AMEND" ]; then
+              parent="$(git rev-parse "$AMEND^")"
+              amended="$(git commit-tree "HEAD^{tree}" -p "$parent" -m "$message")"
+              # Point the PR at that commit first: its head ref then keeps the commit fetchable
+              # once the next update replaces it, and GitHub shows the PR as merged when the
+              # push below puts its head on the base branch (as for a fast-forward).
+              tested="$(git rev-parse HEAD)"
+              if ! git push --force origin "$amended:refs/heads/$BRANCH"; then
+                echo "::warning::Could not update the PR branch; landing the update as a new commit."
+              elif git push --force-with-lease="refs/heads/$BASE:$AMEND" origin "$amended:refs/heads/$BASE"; then
+                merged=true
+                echo "Replaced $AMEND with $amended."
+              else
+                echo "::warning::Could not force-push $BASE (does the app's bypass cover force pushes?); landing the update as a new commit."
+                git push --force origin "$tested:refs/heads/$BRANCH" \
+                  || echo "::warning::Could not restore the PR branch to $tested."
+              fi
+            fi
+            if [ "$merged" != true ] && git push origin "HEAD:refs/heads/$BASE"; then
+              merged=true
+            fi
+            # Last resort: squash (or rebase, if the repository disallows squash merges) to
+            # keep the default branch's history linear.
             methods="--squash --rebase"
           else
+            # An sdk/<version> branch keeps a merge commit, because ModSdk's submodule pointed
+            # at a commit on it, and squashing or rebasing would leave that commit off main.
             methods="--merge"
           fi
-          merged=false
-          for method in $methods; do
-            if gh pr merge "$BRANCH" "$method" --admin; then
-              merged=true
-              break
-            fi
-            echo "::warning::Could not merge with $method."
-          done
+          if [ "$merged" != true ]; then
+            for method in $methods; do
+              if gh pr merge "$BRANCH" "$method" --admin; then
+                merged=true
+                break
+              fi
+              echo "::warning::Could not merge with $method."
+            done
+          fi
           if [ "$merged" != true ]; then
             echo "::warning::Could not merge; is the app a bypass actor of the ruleset, and is the merge method allowed? Merge the PR by hand."
             exit 0
+          fi
+
+          # GitHub marks a PR merged once its head commit is on the base branch, shortly after
+          # the push. Wait for that before deleting the branch (which would close the PR), and
+          # close the PR with a note should it not happen.
+          for attempt in $(seq 1 12); do
+            state="$(gh pr view "$BRANCH" --json state --jq .state 2> /dev/null || echo UNKNOWN)"
+            [ "$state" = OPEN ] || break
+            sleep 5
+          done
+          if [ "$state" = OPEN ]; then
+            landed="$(git ls-remote origin "refs/heads/$BASE" | cut -c1-7)"
+            gh pr close "$BRANCH" --comment "Landed on $BASE as $landed." \
+              || echo "::warning::Could not close the PR."
           fi
 
           # Delete the merged branch (an sdk/<version> one too: the merge commit keeps its

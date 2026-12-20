@@ -16,6 +16,9 @@ jobs:
       mod-name: ${{ steps.mod.outputs.name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The mod version comes from the nearest vX.Y.Z tag, so fetch history and tags.
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
