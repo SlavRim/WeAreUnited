@@ -5,6 +5,6 @@
     "allowPrerelease": false
   },
   "msbuild-sdks": {
-    "SlavRim.ModSdk": "0.4.6"
+    "SlavRim.ModSdk": "0.5.9"
   }
 }
