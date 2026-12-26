@@ -8,7 +8,8 @@
       "executable": "RimWorldWin64.exe",
       "managedSubdir": "RimWorldWin64_Data/Managed",
       "localRefsSupported": true,
-      "experimental": false
+      "experimental": false,
+      "harmony": "2.2.*"
     },
     {
       "version": "1.4",
@@ -17,7 +18,8 @@
       "executable": "RimWorldWin64.exe",
       "managedSubdir": "RimWorldWin64_Data/Managed",
       "localRefsSupported": true,
-      "experimental": false
+      "experimental": false,
+      "harmony": "2.2.*"
     },
     {
       "version": "1.5",
@@ -26,7 +28,8 @@
       "executable": "RimWorldWin64.exe",
       "managedSubdir": "RimWorldWin64_Data/Managed",
       "localRefsSupported": true,
-      "experimental": false
+      "experimental": false,
+      "harmony": "2.3.*"
     },
     {
       "version": "1.6",
@@ -35,7 +38,8 @@
       "executable": "RimWorldWin64.exe",
       "managedSubdir": "RimWorldWin64_Data/Managed",
       "localRefsSupported": true,
-      "experimental": false
+      "experimental": false,
+      "harmony": "2.4.*"
     },
     {
       "version": "1.7",
@@ -44,7 +48,8 @@
       "executable": "RimWorld.exe",
       "managedSubdir": "",
       "localRefsSupported": true,
-      "experimental": false
+      "experimental": false,
+      "harmony": "3.*-*"
     }
   ]
 }

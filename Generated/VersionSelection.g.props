@@ -6,6 +6,7 @@
 			<PropertyGroup>
 				<RimWorldTargetFramework>net48</RimWorldTargetFramework>
 				<RimWorldRefVersion>1.3.3389</RimWorldRefVersion>
+				<RimWorldHarmonyVersion>2.2.*</RimWorldHarmonyVersion>
 				<RimWorldExecutable>RimWorldWin64.exe</RimWorldExecutable>
 				<RimWorldManagedSubdir>RimWorldWin64_Data/Managed</RimWorldManagedSubdir>
 				<RimWorldLocalRefsSupported>true</RimWorldLocalRefsSupported>
@@ -16,6 +17,7 @@
 			<PropertyGroup>
 				<RimWorldTargetFramework>net48</RimWorldTargetFramework>
 				<RimWorldRefVersion>1.4.3901</RimWorldRefVersion>
+				<RimWorldHarmonyVersion>2.2.*</RimWorldHarmonyVersion>
 				<RimWorldExecutable>RimWorldWin64.exe</RimWorldExecutable>
 				<RimWorldManagedSubdir>RimWorldWin64_Data/Managed</RimWorldManagedSubdir>
 				<RimWorldLocalRefsSupported>true</RimWorldLocalRefsSupported>
@@ -26,6 +28,7 @@
 			<PropertyGroup>
 				<RimWorldTargetFramework>net48</RimWorldTargetFramework>
 				<RimWorldRefVersion>1.5.4409</RimWorldRefVersion>
+				<RimWorldHarmonyVersion>2.3.*</RimWorldHarmonyVersion>
 				<RimWorldExecutable>RimWorldWin64.exe</RimWorldExecutable>
 				<RimWorldManagedSubdir>RimWorldWin64_Data/Managed</RimWorldManagedSubdir>
 				<RimWorldLocalRefsSupported>true</RimWorldLocalRefsSupported>
@@ -36,6 +39,7 @@
 			<PropertyGroup>
 				<RimWorldTargetFramework>net48</RimWorldTargetFramework>
 				<RimWorldRefVersion>1.6.4871</RimWorldRefVersion>
+				<RimWorldHarmonyVersion>2.4.*</RimWorldHarmonyVersion>
 				<RimWorldExecutable>RimWorldWin64.exe</RimWorldExecutable>
 				<RimWorldManagedSubdir>RimWorldWin64_Data/Managed</RimWorldManagedSubdir>
 				<RimWorldLocalRefsSupported>true</RimWorldLocalRefsSupported>
@@ -46,6 +50,7 @@
 			<PropertyGroup>
 				<RimWorldTargetFramework>net10.0</RimWorldTargetFramework>
 				<RimWorldRefVersion>1.7.5028</RimWorldRefVersion>
+				<RimWorldHarmonyVersion>3.*-*</RimWorldHarmonyVersion>
 				<RimWorldExecutable>RimWorld.exe</RimWorldExecutable>
 				<RimWorldManagedSubdir></RimWorldManagedSubdir>
 				<RimWorldLocalRefsSupported>true</RimWorldLocalRefsSupported>
