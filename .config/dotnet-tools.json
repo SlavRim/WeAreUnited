@@ -3,9 +3,16 @@
   "isRoot": true,
   "tools": {
     "SlavRim.ModTool": {
-      "version": "0.4.6",
+      "version": "0.6.2",
       "commands": [
         "rim-mod-tool"
+      ],
+      "rollForward": false
+    },
+    "jetbrains.resharper.globaltools": {
+      "version": "2026.3.2",
+      "commands": [
+        "jb"
       ],
       "rollForward": false
     }
