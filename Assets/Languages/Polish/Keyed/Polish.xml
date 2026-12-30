@@ -1,0 +1,10 @@
+﻿<LanguageData>
+	<WeAreUnited_FloatMenu>Poproś o ponowne połączenie</WeAreUnited_FloatMenu>
+	<WeAreUnited_FloatMenu_NotRelated>Poproś o dołączenie</WeAreUnited_FloatMenu_NotRelated>
+	<WeAreUnited_TooRecently>Próbowano zbyt niedawno</WeAreUnited_TooRecently>
+	<WeAreUnited_Verb>prosić</WeAreUnited_Verb>
+	<WeAreUnited_FailedMessage>{0} odmówił(a) dołączenia.</WeAreUnited_FailedMessage>
+	<WeAreUnited_FailedMote>Nieprzekonująco\n{0} szans</WeAreUnited_FailedMote>
+	<WeAreUnited_SucceededMessage>{0} został(a) przekonany(-a).</WeAreUnited_SucceededMessage>
+	<WeAreUnited_SucceededMote>Przekonująco\n{0} szans</WeAreUnited_SucceededMote>
+</LanguageData>

@@ -17,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Mods that reference assemblies from git submodules (external/) need them to build.
+          submodules: true
           # The mod version comes from the nearest vX.Y.Z tag, so fetch history and tags.
           fetch-depth: 0
 

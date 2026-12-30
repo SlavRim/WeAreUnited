@@ -1,0 +1,10 @@
+﻿<LanguageData>
+	<WeAreUnited_FloatMenu>再会を願い出る</WeAreUnited_FloatMenu>
+	<WeAreUnited_FloatMenu_NotRelated>仲間になるよう頼む</WeAreUnited_FloatMenu_NotRelated>
+	<WeAreUnited_TooRecently>最近試したばかり</WeAreUnited_TooRecently>
+	<WeAreUnited_Verb>頼む</WeAreUnited_Verb>
+	<WeAreUnited_FailedMessage>{0}は仲間になることを断った。</WeAreUnited_FailedMessage>
+	<WeAreUnited_FailedMote>説得失敗\n成功率 {0}</WeAreUnited_FailedMote>
+	<WeAreUnited_SucceededMessage>{0}を説得できた。</WeAreUnited_SucceededMessage>
+	<WeAreUnited_SucceededMote>説得成功\n成功率 {0}</WeAreUnited_SucceededMote>
+</LanguageData>

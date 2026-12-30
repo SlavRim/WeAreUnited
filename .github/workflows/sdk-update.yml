@@ -9,15 +9,19 @@ name: sdk-update
 #   issue    report job, weekly: keeps one "SDK update available" issue open while a newer
 #            version exists and closes it once the pins are current. Closing it by hand skips
 #            that version until a newer one is out. Needs no secrets.
-#   pr       update job: pins the new version, regenerates files (rim-mod-tool sync, which also
-#            brings this workflow and build.yml up to date with ExampleMod's, except one with an
-#            sdk-update.ignore or build.ignore file in the root, or on an sdk/<version> branch),
+#   pr       update job: pins the new version, regenerates files (rim-mod-tool update, which runs sync and also
+#            brings this workflow, build.yml and AGENTS.md up to date with ExampleMod's, except
+#            one with an ignore file in the root; the workflows not on an sdk/<version> branch),
 #            verifies the build, and opens an "Update SDK to X" PR. Runs weekly, by hand, and
 #            right after a release when the ModSdk release workflow notifies the repository.
+#            A run for a given version (a release notification, or a manual run naming one)
+#            waits until NuGet serves it. Every run syncs even when the pins are current, and
+#            the git diff decides whether there is anything to propose: changes to ExampleMod's
+#            synced files arrive as a "Sync files with template" PR without an SDK release.
 #   merge    as pr, then lands the PR once its CI passes: as one commit on top of the default
 #            branch, or with a merge commit for an sdk/<version> branch (see below). When the
-#            default branch's last commit is itself an earlier SDK update, that commit is
-#            replaced (amended) instead, so consecutive updates leave one commit, not a tail.
+#            default branch's last commit is itself an earlier SDK update or sync, that commit
+#            is replaced (amended) instead, so consecutive updates leave one commit, not a tail.
 #
 # The update job works best with a GitHub App (vars.SDK_BOT_APP_ID, secrets.SDK_BOT_PRIVATE_KEY)
 # installed on the repository with Contents and Pull requests read/write, plus Workflows
@@ -111,11 +115,10 @@ jobs:
               echo
               sed 's/^/- /' <<< "$changes"
               echo
-              echo "Update, regenerate, and check the build:"
+              echo "Update (it also regenerates the files) and check the build:"
               echo
               echo '```'
               echo "dotnet tool run rim-mod-tool update"
-              echo "dotnet tool run rim-mod-tool sync"
               echo "dotnet tool run rim-mod-tool verify"
               echo '```'
               echo
@@ -217,6 +220,8 @@ jobs:
         with:
           token: ${{ steps.app.outputs.token || github.token }}
           fetch-depth: 0
+          # Mods that reference assemblies from git submodules (external/) need them to verify.
+          submodules: true
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -240,6 +245,11 @@ jobs:
           fi
           echo "Version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # A run for a named version (a release notification or a manual run naming one) waits
+          # for NuGet to serve it; a periodic run takes what NuGet already lists.
+          if [ -n "$REQUESTED" ]; then
+            echo "requested=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Select branch
         id: branch
@@ -259,7 +269,8 @@ jobs:
           [ "$MODE" = merge ] || exit 0
           last="$(git rev-parse HEAD)"
           subject="$(git log -1 --format=%s "$last")"
-          if ! [[ "$subject" =~ ^Update\ SlavRim\.ModSdk\ and\ SlavRim\.ModTool\ to\ [^\ ]+$ ]]; then
+          if ! [[ "$subject" =~ ^Update\ SlavRim\.ModSdk\ and\ SlavRim\.ModTool\ to\ [^\ ]+$ ]] \
+             && [ "$subject" != "Sync files with template" ]; then
             exit 0
           fi
           if [ "$(git rev-list --parents -n1 "$last" | wc -w)" != 2 ]; then
@@ -276,8 +287,8 @@ jobs:
           echo "::notice::Replacing the last update, $last: $subject"
           echo "amend=$last" >> "$GITHUB_OUTPUT"
 
-      # Never downgrade (NuGet's latest can trail a pin committed ahead of a release), and skip
-      # the build when main already pins the version and no sdk/<version> branch awaits merging.
+      # Never downgrade (NuGet's latest can trail a pin committed ahead of a release): keep the
+      # newer pin. Pinned to the target already, the run still syncs (see the header).
       - name: Compare with current pin
         id: pin
         env:
@@ -288,24 +299,29 @@ jobs:
           echo "Pinned: ${current:-none}; target: $VERSION"
           echo "current=$current" >> "$GITHUB_OUTPUT"
 
-          skip=false
+          version="$VERSION"
           if [ -n "$current" ] && [ "$current" != "$VERSION" ] \
              && [ "$(printf '%s\n%s\n' "$current" "$VERSION" | sort -V | tail -n1)" = "$current" ]; then
-            echo "::notice::$BRANCH already pins $current, newer than $VERSION; nothing to do."
-            skip=true
-          elif [ "$current" = "$VERSION" ] && [ "$BRANCH" = "$UPDATE" ]; then
-            echo "::notice::Already on $VERSION; nothing to do."
-            skip=true
+            echo "::notice::$BRANCH already pins $current, newer than $VERSION; keeping it."
+            version="$current"
           fi
-          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$version" != "$current" ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pins are current; syncing files only."
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # A pushed version shows up in NuGet's endpoints one at a time over several minutes, and
       # each CDN edge catches up separately: being listed does not mean the package downloads
-      # yet. Wait until every endpoint restore uses serves it.
+      # yet. Wait until every endpoint restore uses serves it. Only for a run that names the
+      # version (a release notification): a periodic run pins what NuGet already lists, and the
+      # retries below cover an edge that still lags.
       - name: Wait for NuGet
-        if: steps.pin.outputs.skip != 'true'
+        if: steps.version.outputs.requested == 'true' && steps.pin.outputs.bump == 'true'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.pin.outputs.version }}
         run: |
           lower="$(echo "$VERSION" | tr '[:upper:]' '[:lower:]')"
           for attempt in $(seq 1 60); do
@@ -335,9 +351,8 @@ jobs:
       # package after the checks above, and NuGet's HTTP cache would replay that miss, so it is
       # cleared before each retry.
       - name: Pin the new version
-        if: steps.pin.outputs.skip != 'true'
         env:
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.pin.outputs.version }}
           CURRENT: ${{ steps.pin.outputs.current }}
         run: |
           pin() {
@@ -361,34 +376,45 @@ jobs:
           echo "::error::Could not install $VERSION from NuGet."
           exit 1
 
-      # sync also replaces the workflows with ExampleMod's latest. Not on an sdk/<version> branch:
-      # its own workflow changes, prepared for that release, would be undone.
+      # update also synced the files, replacing the workflows with ExampleMod's latest. Not on an
+      # sdk/<version> branch: its own workflow changes, prepared for that release, would be undone.
+      # The diff decides whether there is anything to propose: a pin bump, files the tool
+      # generates differently, or ExampleMod's synced files changed since the last update. An
+      # sdk/<version> branch is proposed even unchanged, for the commits it already holds.
       - name: Regenerate files
-        if: steps.pin.outputs.skip != 'true'
+        id: sync
         env:
           BRANCH: ${{ steps.branch.outputs.name }}
         run: |
-          dotnet tool run rim-mod-tool -- sync
           if [ "$BRANCH" != "$UPDATE" ] && ! git diff --quiet -- .github/workflows; then
             echo "::notice::Keeping $BRANCH's own workflows; they are synced on later updates."
             git checkout -- .github/workflows
           fi
 
+          if [ "$BRANCH" = "$UPDATE" ] && git diff --quiet; then
+            echo "::notice::Pins and synced files are up to date; nothing to do."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build and verify all versions
-        if: steps.pin.outputs.skip != 'true'
+        if: steps.sync.outputs.changed == 'true'
         run: dotnet tool run rim-mod-tool -- verify
 
       - name: Commit and open PR
-        if: steps.pin.outputs.skip != 'true'
+        if: steps.sync.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           BRANCH: ${{ steps.branch.outputs.name }}
           AMEND: ${{ steps.branch.outputs.amend }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ steps.pin.outputs.version }}
+          BUMP: ${{ steps.pin.outputs.bump }}
         run: |
           if [ "$BRANCH" = "$UPDATE" ] && git diff --quiet; then
-            echo "Already on $VERSION; nothing to do."
+            echo "Nothing to do."
             exit 0
           fi
 
@@ -408,7 +434,17 @@ jobs:
             workflow_changed=true
           fi
 
-          message="Update SlavRim.ModSdk and SlavRim.ModTool to $VERSION"
+          # A pin bump (or an sdk/<version> branch, proposed for its version) is an SDK update;
+          # anything else is only files synced from ExampleMod or regenerated by the tool.
+          if [ "$BUMP" = true ] || [ "$BRANCH" != "$UPDATE" ]; then
+            message="Update SlavRim.ModSdk and SlavRim.ModTool to $VERSION"
+            title="Update SDK to $VERSION"
+            body="Pins SlavRim.ModSdk and SlavRim.ModTool $VERSION and regenerates the files the new tool produces. Opened by the sdk-update workflow."
+          else
+            message="Sync files with template"
+            title="$message"
+            body="Pins are current ($VERSION); brings the files rim-mod-tool sync manages (the workflows, AGENTS.md and the generated files) up to date with ExampleMod's. Opened by the sdk-update workflow."
+          fi
           if ! git diff --quiet; then
             git commit -am "$message"
           fi
@@ -428,17 +464,20 @@ jobs:
             if [ "$workflow_changed" != true ]; then
               exit 1
             fi
-            echo "::warning::Could not push the updated workflows (give the app the Workflows read/write permission); proposing the update without them. Run rim-mod-tool sync locally to update them."
+            echo "::warning::Could not push the updated workflows (give the app the Workflows read/write permission); proposing the update without them. Run rim-mod-tool update locally to update them."
             git reset -q --soft HEAD~1
             git restore --staged --worktree --source=HEAD -- "$workflows"
             if ! git diff --cached --quiet; then
               git commit -m "$message"
             fi
+            # Only workflows changed: nothing is left to propose.
+            if [ "$BRANCH" = "$UPDATE" ] && [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BASE")" ]; then
+              echo "::warning::Only the workflows changed, and they cannot be pushed; nothing to propose."
+              exit 0
+            fi
             push
           fi
 
-          title="Update SDK to $VERSION"
-          body="Pins SlavRim.ModSdk and SlavRim.ModTool $VERSION and regenerates the files the new tool produces. Opened by the sdk-update workflow."
           if [ -n "$AMEND" ]; then
             body="$(printf '%s\n\n%s' "$body" "Once CI passes, the workflow replaces the previous update, $AMEND, with one commit holding both, instead of adding a commit on top of it.")"
           fi
@@ -483,7 +522,12 @@ jobs:
             # update's parent, pushed only if the default branch has not moved since.
             if [ -n "$AMEND" ]; then
               parent="$(git rev-parse "$AMEND^")"
-              amended="$(git commit-tree "HEAD^{tree}" -p "$parent" -m "$message")"
+              # A sync folded into an earlier SDK update keeps that update's subject.
+              landed_message="$message"
+              if [ "$BUMP" != true ]; then
+                landed_message="$(git log -1 --format=%s "$AMEND")"
+              fi
+              amended="$(git commit-tree "HEAD^{tree}" -p "$parent" -m "$landed_message")"
               # Point the PR at that commit first: its head ref then keeps the commit fetchable
               # once the next update replaces it, and GitHub shows the PR as merged when the
               # push below puts its head on the base branch (as for a fast-forward).

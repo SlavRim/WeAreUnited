@@ -1,0 +1,10 @@
+﻿<LanguageData>
+	<WeAreUnited_FloatMenu>請求團聚</WeAreUnited_FloatMenu>
+	<WeAreUnited_FloatMenu_NotRelated>請求加入</WeAreUnited_FloatMenu_NotRelated>
+	<WeAreUnited_TooRecently>最近剛嘗試過</WeAreUnited_TooRecently>
+	<WeAreUnited_Verb>請求</WeAreUnited_Verb>
+	<WeAreUnited_FailedMessage>{0}拒絕了加入。</WeAreUnited_FailedMessage>
+	<WeAreUnited_FailedMote>說服失敗\n{0}機率</WeAreUnited_FailedMote>
+	<WeAreUnited_SucceededMessage>{0}被說服了。</WeAreUnited_SucceededMessage>
+	<WeAreUnited_SucceededMote>說服成功\n{0}機率</WeAreUnited_SucceededMote>
+</LanguageData>

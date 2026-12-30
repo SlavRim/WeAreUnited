@@ -9,21 +9,21 @@ public static partial class Extensions
     public static Rect GetRect(this Listing_Standard layout, float height, float widthFactor)
     {
         return layout.GetRect(height
-#if !v1_3
+#if RW_1_4_OR_GREATER
         , widthFactor
 #endif
         );
     }
-    
-    public static bool IsHomelessFaction(this Faction? faction) => 
+
+    public static bool IsHomelessFaction(this Faction? faction) =>
         faction is null ||
         faction == Faction.OfAncients;
-    
+
     public static bool IsCapableOf(this Pawn pawn, PawnCapacityDef capacity) =>
         pawn.health.capacities.CapableOf(capacity);
-    
+
     public static bool IsCapableOf_WithFailReason(this Pawn pawn, PawnCapacityDef capacity)
-    {   
+    {
         if (pawn.IsCapableOf(capacity))
             return true;
 

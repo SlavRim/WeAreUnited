@@ -1,0 +1,10 @@
+﻿<LanguageData>
+	<WeAreUnited_FloatMenu>Chiedi di riunirsi</WeAreUnited_FloatMenu>
+	<WeAreUnited_FloatMenu_NotRelated>Chiedi di unirsi</WeAreUnited_FloatMenu_NotRelated>
+	<WeAreUnited_TooRecently>Tentato troppo di recente</WeAreUnited_TooRecently>
+	<WeAreUnited_Verb>chiedere</WeAreUnited_Verb>
+	<WeAreUnited_FailedMessage>{0} ha rifiutato di unirsi.</WeAreUnited_FailedMessage>
+	<WeAreUnited_FailedMote>Poco convincente\n{0} di probabilità</WeAreUnited_FailedMote>
+	<WeAreUnited_SucceededMessage>{0} è stato convinto.</WeAreUnited_SucceededMessage>
+	<WeAreUnited_SucceededMote>Convincente\n{0} di probabilità</WeAreUnited_SucceededMote>
+</LanguageData>

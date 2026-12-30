@@ -166,6 +166,11 @@ The build checks the first two in the same order, and `-p:GameDir=...` overrides
 install's `Version.txt` to confirm its game version, especially when using `GAME_DIR` for a
 version other than the default. `LocalPaths.props` is git-ignored; do not commit it.
 
+Windows paths work for deploying: a `GameDir` (or `GAME_DIR`) given as a Windows path is
+evaluated to its Unix path, so it keeps working in a Unix environment. For example,
+`E:\dev\RimWorld` evaluates to `/e/dev/RimWorld`. Do not rewrite such paths by hand, and do not
+treat a Windows-style `GameDir` as a missing game directory.
+
 ## Version-specific code
 
 Use generated symbols, not configuration names:

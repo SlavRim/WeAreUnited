@@ -1,3 +1,4 @@
+<!-- DESCRIPTION:START -->
 # Unite with others, together We Are United!
 
 "We Are United" formerly "Family Reunion" - allows you to recruit pawns who are related to your colonist or has no home.
@@ -44,6 +45,19 @@ This mod is friendly solution for reunion, faction will not consider reunion as 
 - Russian
 - Portuguese Brazilian
 - Spanish
+- Spanish (Latin America)
+- Chinese Simplified
+- Chinese Traditional
+- Japanese
+- Italian
+- Polish
+- Ukrainian
+
+### Credits:
+
+- Preview art by **Sovereign**.
+
+<!-- DESCRIPTION:END -->
 
 <!-- VERSIONS:START -->
 | Configuration | Game | Target framework | Reference package |

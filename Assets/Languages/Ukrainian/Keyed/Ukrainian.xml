@@ -1,0 +1,10 @@
+﻿<LanguageData>
+	<WeAreUnited_FloatMenu>Попросити возз'єднатися</WeAreUnited_FloatMenu>
+	<WeAreUnited_FloatMenu_NotRelated>Попросити об'єднатися</WeAreUnited_FloatMenu_NotRelated>
+	<WeAreUnited_TooRecently>Спроба була нещодавно</WeAreUnited_TooRecently>
+	<WeAreUnited_Verb>просити</WeAreUnited_Verb>
+	<WeAreUnited_FailedMessage>{0} відмовився(-лась) об'єднатися.</WeAreUnited_FailedMessage>
+	<WeAreUnited_FailedMote>Непереконливо\n{0} шанс</WeAreUnited_FailedMote>
+	<WeAreUnited_SucceededMessage>{0} вдалося переконати.</WeAreUnited_SucceededMessage>
+	<WeAreUnited_SucceededMote>Переконливо\n{0} шанс</WeAreUnited_SucceededMote>
+</LanguageData>
