@@ -12,10 +12,20 @@ public readonly ref partial struct JobValidator(Pawn Recruiter, Pawn Target)
         RaceProps.Humanlike: true
     };
 
-    public static bool ValidateCapable(Pawn pawn) =>
-        (!Settings.ValidateCapability) || (
-        pawn.IsCapableOf_WithFailReason(PawnCapacityDefOf.Talking) &&
-        pawn.IsSocialWorkEnabled_WithFailReason());
+    public static bool ValidateCapable(Pawn pawn)
+    {
+        if(!Settings.ValidateCapability)
+            return true;
+
+        var capacity = PawnCapacityDefOf.Talking;
+
+        if (pawn.IsCapableOf(capacity))
+            return true;
+
+        JobFailReason.Is(Translations.Incapable(pawn, capacity));
+        return false;
+    }
+
 
     public static bool IsColonist(Pawn pawn, out Faction? faction) =>
         (faction = pawn.HomeFaction) is { IsPlayer: true };
@@ -25,25 +35,23 @@ public readonly ref partial struct JobValidator(Pawn Recruiter, Pawn Target)
 
     public Result Validate()
     {
-        if (!IsColonist(Recruiter, out var recruiterFaction) ||
-            IsColonist(Target, out var targetFaction))
+        if (!IsColonist(Recruiter, out _) || IsColonist(Target, out var targetFaction))
             return false;
 
         if (Recruiter.IsSlave) // not sure if it ever will be true
             return false;
 
         if (!IsCurrentlyColonist(Target, out _))
-        {
-            if(Target.IsSlave)
+            if (Target.IsSlave)
                 return false;
-        }
 
         if (!Related)
         {
             bool allow = Settings.AllowNotRelated;
             allow &= targetFaction.IsHomelessFaction();
 
-            if(!allow) return false;
+            if (!allow)
+                return false;
         }
 
         if (!Reservable || EnemiesNearby)
@@ -53,10 +61,10 @@ public readonly ref partial struct JobValidator(Pawn Recruiter, Pawn Target)
             return false;
 
         if (!Recruitable)
-            return Translations.Unrecruitable.Translate();
+            return Translations.Unrecruitable;
 
         if (AttemptedRecently)
-            return Translations.Recently.Translate();
+            return Translations.TooRecently;
 
         if (Hostile)
             return false;
@@ -95,11 +103,13 @@ public readonly ref partial struct JobValidator(Pawn Recruiter, Pawn Target)
     public static Job? TryMakeJob(Pawn? recruiter, Thing? thing)
     {
         var target = thing as Pawn;
-        if (!Validate(recruiter, target)) return null;
+
+        if (!Validate(recruiter, target))
+            return null;
 
         return MakeJob(target!);
     }
 
     private static Job MakeJob(Pawn target) =>
-        JobMaker.MakeJob(Definitions.AskPawnToUnite, target);
+        JobMaker.MakeJob(Defs.AskPawnToUnite, target);
 }

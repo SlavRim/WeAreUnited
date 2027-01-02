@@ -35,6 +35,7 @@ rim-mod-tool build                       # build and deploy every supported vers
 rim-mod-tool build -c Release            # build and deploy every supported version, release configs
 rim-mod-tool build --version 1.7         # build one game version
 rim-mod-tool dev --version 1.7           # build, deploy, launch, tail Player.log
+rim-mod-tool format                      # apply the .editorconfig style for every version (dotnet format style, then jb cleanupcode)
 rim-mod-tool verify                      # build all versions (Release) and validate the output
 rim-mod-tool verify --version 1.7 --no-build
 rim-mod-tool verify -c Debug             # validate the debug build instead
@@ -343,16 +344,27 @@ code style is not enforced: skip the steps below and match the surrounding code.
 `rim-mod-tool sync` replaces it with the latest shared one, so put rules for this mod only in
 `src/.editorconfig`.
 Follow it strictly in every file you write or change. Its rules are reported as build warnings (`IDE...`),
-but not all of them (wrapping and alignment are not), so after making changes, always run both steps
-from the solution root:
+but not all of them (wrapping and alignment are not), so after making changes, always run from the
+solution root:
 
-1. `dotnet format style --severity warn` fixes the reported `IDE...` warnings (add `--diagnostics IDE0005`
-   and so on for one rule). Build again to confirm none remain.
-2. `dotnet jb cleanupcode WeAreUnited.slnx` applies the rest (wrapping, alignment). It reformats whole
-   files, so review the diff.
+```powershell
+rim-mod-tool format
+```
 
-If `dotnet jb` is not found, the `jb` tool is not in this mod's tool manifest: run `rim-mod-tool update`
-to add it (it installs a large package, so it can take a few minutes), then `dotnet tool restore`.
+It runs `dotnet format style --severity warn` (fixes the reported `IDE...` warnings) and then
+`dotnet jb cleanupcode` (wrapping, alignment, braces) once for every game version in `versions.json`,
+because each version compiles different `#if RW_X_Y_OR_GREATER` branches and both tools skip the
+branches their version does not compile. Never run `dotnet format` or `dotnet jb cleanupcode` by hand:
+they would cover only one version's branches. `--version 1.7` limits it to one version, `--no-style` and
+`--no-cleanup` skip a step. It reformats whole files, so review the diff, and build again to confirm no
+`IDE...` warning remains.
+
+`rim-mod-tool format` does not remove unused usings, since a using that only a newer version's `#if` branch
+needs looks unused to the pass for an older version. Remove unused usings by hand, and build every version
+afterwards.
+
+If the command says the `jb` tool is missing, it is not in this mod's tool manifest: run `rim-mod-tool update`
+to add it (it installs a large package, so it can take a few minutes).
 
 ## Notes
 

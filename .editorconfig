@@ -21,6 +21,22 @@ csharp_new_line_before_finally = true
 
 # Single-statement bodies go without braces: `if (x)` and the statement on the next line.
 csharp_prefer_braces = false:warning
+# `foreach` always has a block; other single-statement bodies stay brace-less (csharp_prefer_braces above).
+# Rider/ReSharper only: `rim-mod-tool format` (`jb cleanupcode`, profile Reformat & Apply Syntax Style) adds braces; `dotnet format` cannot.
+resharper_braces_for_foreach = required
+resharper_braces_for_ifelse = not_required
+resharper_braces_for_for = not_required
+resharper_braces_for_while = not_required
+resharper_braces_for_dowhile = not_required
+resharper_braces_for_using = not_required
+resharper_braces_for_lock = not_required
+resharper_braces_for_fixed = not_required
+csharp_style_allow_embedded_statements_on_same_line_experimental = false:warning
+resharper_place_simple_embedded_statement_on_same_line = never
+# Rider/ReSharper keep same-line statements and manual line breaks unless told otherwise; these make
+# `jb cleanupcode` apply the rules above and join wrapped lines that fit within max_line_length.
+resharper_keep_existing_embedded_arrangement = false
+resharper_csharp_keep_user_linebreaks = false
 
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_using_directive_placement = outside_namespace:warning
@@ -38,13 +54,17 @@ dotnet_style_qualification_for_event = false:warning
 dotnet_style_predefined_type_for_locals_parameters_members = true:silent
 dotnet_style_predefined_type_for_member_access = true:silent
 dotnet_style_require_accessibility_modifiers = for_non_interface_members:suggestion
+# Partial types: one part carries the accessibility modifier, the others do not repeat it. Roslyn's IDE0040 has no
+# exception for that and would copy the modifier onto every part, so it is off; Rider/ReSharper checks modifiers
+# itself (skipping partial parts) and `jb cleanupcode` adds the missing ones on members.
+dotnet_diagnostic.IDE0040.severity = none
 dotnet_style_readonly_field = true:warning
 dotnet_style_namespace_match_folder = true:suggestion
 dotnet_code_quality_unused_parameters = all:suggestion
 
 # Expression bodies and short forms.
 csharp_style_expression_bodied_methods = true:warning
-csharp_style_expression_bodied_constructors = true:warning
+csharp_style_expression_bodied_constructors = false:warning
 csharp_style_expression_bodied_operators = true:warning
 csharp_style_expression_bodied_properties = true:warning
 csharp_style_expression_bodied_indexers = true:warning
@@ -81,8 +101,9 @@ csharp_style_prefer_extended_property_pattern = true:warning
 dotnet_style_coalesce_expression = true:warning
 dotnet_style_null_propagation = true:warning
 dotnet_style_prefer_is_null_check_over_reference_equality_method = true:warning
+# `x = a ? b : c` is fine, but an if/else chain of returns stays as it is instead of folding into `?:`.
 dotnet_style_prefer_conditional_expression_over_assignment = true:warning
-dotnet_style_prefer_conditional_expression_over_return = true:warning
+dotnet_style_prefer_conditional_expression_over_return = false:warning
 dotnet_style_prefer_simplified_boolean_expressions = true:warning
 dotnet_style_prefer_simplified_interpolation = true:warning
 dotnet_style_prefer_compound_assignment = true:warning
@@ -136,6 +157,13 @@ dotnet_naming_symbols.non_field_members.applicable_kinds = property, event, meth
 
 dotnet_naming_symbols.constants.applicable_kinds = field
 dotnet_naming_symbols.constants.required_modifiers = const
+
+# Fields: camelCase without an underscore prefix (Rider's default is `_camelCase`). Protected fields can be
+# named anything; Rider groups them with internal and public ones, so those are not checked either.
+resharper_csharp_naming_rule.private_instance_fields = aaBb
+resharper_csharp_naming_rule.private_static_fields = aaBb
+resharper_csharp_naming_rule.public_fields = aaBb:do_not_check
+resharper_csharp_naming_rule.public_static_fields = aaBb:do_not_check
 
 dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.capitalization = pascal_case

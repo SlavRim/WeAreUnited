@@ -4,16 +4,16 @@ namespace WeAreUnited;
 
 public sealed class Mod : Verse.Mod
 {
-    public static Mod Instance { get; private set; }
-
     private new ModSettings? modSettings;
-    public ModSettings Settings => modSettings ??= GetSettings<ModSettings>();
 
     public Mod(ModContentPack content) : base(content)
     {
         Instance = this;
         HarmonyPatcher.Apply();
     }
+
+    public static Mod Instance { get; private set; }
+    public ModSettings Settings => modSettings ??= GetSettings<ModSettings>();
 
     public override string SettingsCategory() => GenText.SplitCamelCase(nameof(WeAreUnited));
 

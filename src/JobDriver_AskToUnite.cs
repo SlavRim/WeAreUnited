@@ -1,23 +1,21 @@
-﻿using RimWorld.Planet;
+using RimWorld.Planet;
 using Verse.AI.Group;
 
 namespace WeAreUnited;
 
 public partial class JobDriver_AskToUnite : JobDriver
 {
-    public UniteComp_Properties Properties => Actor.def.GetCompProperties<UniteComp_Properties>();
-    
-    public Pawn Actor => pawn;
-    private Pawn? target;
-    public Pawn Target => target ??= job.GetTarget(TargetIdx).Pawn;
-
     public static int WaitTicks = 5f.SecondsToTicks();
-    
+
     public static readonly TargetIndex TargetIdx = TargetIndex.A;
-    
-    public override bool TryMakePreToilReservations(bool errorOnFailed) => 
+    public UniteComp_Properties Properties => Actor.def.GetCompProperties<UniteComp_Properties>();
+
+    public Pawn Actor => pawn;
+    public Pawn Target => field ??= job.GetTarget(TargetIdx).Pawn;
+
+    public override bool TryMakePreToilReservations(bool errorOnFailed) =>
         Actor.Reserve(Target, job);
-    
+
     public override IEnumerable<Toil> MakeNewToils()
     {
         // e.g. the target boarded a shuttle before we reached them.
@@ -25,24 +23,23 @@ public partial class JobDriver_AskToUnite : JobDriver
 
         yield return Toils_Interpersonal.GotoInteractablePosition(TargetIdx);
 
-        var toil = Toils_General.Wait(WaitTicks, TargetIdx)
-            .WithProgressBarToilDelay(TargetIdx, WaitTicks);
+        var toil = Toils_General.Wait(WaitTicks, TargetIdx).WithProgressBarToilDelay(TargetIdx, WaitTicks);
         toil.AddPreInitAction(ForceTargetToWait);
         toil.AddPreTickAction(KeepTargetWaiting);
-        
+
         yield return toil;
-        
+
         yield return Toils_General.Do(TryRecruit);
-        
+
         yield return Toils_Interpersonal.SetLastInteractTime(TargetIdx);
-        
+
         yield return Toils_General.Do(End);
     }
-    
+
     public virtual void TryRecruit()
-    {   
+    {
         var chance = Factor;
-        if (!Rand.Chance(chance))
+        if (!RimRandom.Chance(chance))
         {
             NotifyFailed(chance);
             return;
@@ -62,18 +59,18 @@ public partial class JobDriver_AskToUnite : JobDriver
         }
 
         if (target.roping is { } rope)
-        {
             rope.DropRopes();
-        }
-        
+
         var shuttles = GetShuttlesRequiring(target);
-        
+
         InteractionWorker_RecruitAttempt.DoRecruit(Actor, target);
 
         // Pawns like bestowing ceremony guards are required passengers of their faction's shuttle,
         // which would otherwise wait forever for a pawn that is now our colonist.
-        foreach (var shuttle in shuttles) 
+        foreach (var shuttle in shuttles)
+        {
             shuttle.requiredPawns.Remove(target);
+        }
     }
 
     public static List<CompShuttle> GetShuttlesRequiring(Pawn pawn)
@@ -95,7 +92,7 @@ public partial class JobDriver_AskToUnite : JobDriver
 
     public virtual void ForceTargetToWait(int ticks) => PawnUtility.ForceWait(Target, ticks, Actor);
 
-    /// Something else (e.g. a lord switching duties after another party member got recruited) 
+    /// Something else (e.g. a lord switching duties after another party member got recruited)
     /// may interrupt the target's forced wait, so the target would walk away mid-conversation.
     public virtual void KeepTargetWaiting()
     {

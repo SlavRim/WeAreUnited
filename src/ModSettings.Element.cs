@@ -6,19 +6,19 @@ partial class ModSettings
     {
         public virtual float Height { get; set; }
         public virtual float WidthFactor { get; set; } = 1f;
-        
+
         public abstract void Draw(Rect rect);
         public abstract void Reset();
         public abstract void ExposeData();
     }
-    
+
     public abstract record Element<T>(string Name, string Label, T DefaultValue) : Element(Name, Label), IElement<T>
     {
         protected T value = DefaultValue;
 
         public virtual T Value
         {
-            get => value; 
+            get => value;
             set => this.value = value;
         }
 

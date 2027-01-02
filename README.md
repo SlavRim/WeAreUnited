@@ -21,13 +21,23 @@ When you 'Ask to unite', selected colonist will try to recruit targeted pawn wit
 2. Both capable of talking.
 3. Both not downed.
 4. Pawn is recruitable.
-5. No enemies nearby.
+5. No enemies nearby (within 40 cells).
 6. Both are humanlike.
+7. Nobody is a slave (your colonist, or the pawn of another faction).
+8. Pawn was not asked in the last 6 hours, successful or not.
 
 ### One of conditions should be met:
 
 1. Both somehow related(Partner, Family Member, etc.).
 2. Pawn has no faction(or ancient).
+
+### Settings:
+
+- Talking capability required: turn off to ask even those who can't talk.
+- Allow not related: turn off to ask only related pawns.
+- Allow unwavering loyal: turn on to ask pawns who are otherwise impossible to recruit.
+- Minimum distance from enemy: how far enemies must be from the pawn.
+- Relations, Opinion and Skill multipliers: how much each one affects the chance.
 
 ### Idea:
 

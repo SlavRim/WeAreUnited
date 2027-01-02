@@ -1,4 +1,4 @@
-﻿namespace WeAreUnited;
+namespace WeAreUnited;
 
 public class UniteComp : ThingComp
 {
@@ -17,51 +17,53 @@ public class UniteComp : ThingComp
         {
             Log.Error(exception.ToString());
         }
-        if (option is null) return options;
-        
-        if(options is IList<FloatMenuOption> { IsReadOnly: false } list)
+        if (option is null)
+            return options;
+
+        if (options is IList<FloatMenuOption> { IsReadOnly: false } list)
             list.Add(option);
-        else options = options.Append(option);
-        
+        else
+            options = options.Append(option);
+
         return options;
     }
 #endif
-    
+
     public static FloatMenuOption? GetMenuOption(Pawn? pawn, Pawn? target)
     {
         JobFailReason.Clear();
 
         if (pawn is null || target is null)
             return null;
-        
+
         var job = JobValidator.TryMakeJob(pawn, target);
 
         void OptionAction()
         {
-            if (job is null) return;
+            if (job is null)
+                return;
             pawn.jobs?.TryTakeOrderedJob(job, JobTag.Misc);
         }
 
         var translation = Translations.FloatMenu_NotRelated;
 
-        if (target.relations is { } relations)
-            if (relations.RelatedPawns.Contains(pawn))
-                translation = Translations.FloatMenu;
-        
-        FloatMenuOption option = new(translation.Translate(target.LabelShort), OptionAction);
+        if (target.relations?.RelatedPawns.Contains(pawn) ?? false)
+            translation = Translations.FloatMenu;
+
+        FloatMenuOption option = new(translation(target), OptionAction);
 
         option = FloatMenuUtility.DecoratePrioritizedTask(option, pawn, target);
-        
+
         if (job is not null)
             return option;
 
         if (!JobFailReason.HaveReason)
             return null;
-        
-        var failText = Translations.JobFail.Translate(Translations.Verb.Translate(), target.LabelShort, target);
+
+        var failText = Translations.JobFail(target);
         option.Label = $"{failText} ({JobFailReason.Reason})";
         option.Disabled = true;
-        
+
         return option;
     }
 }

@@ -2,9 +2,20 @@ namespace WeAreUnited;
 
 public sealed partial class ModSettings : Verse.ModSettings
 {
+    public Numeric<float> MinDistanceFromEnemy =
+            new(nameof(MinDistanceFromEnemy), "Minimum distance from enemy", DefaultValue: 40f),
+        RelationsMultiplier = new(nameof(RelationsMultiplier), "Relations multiplier", DefaultValue: 0.25f),
+        SkillMultiplier = new(nameof(SkillMultiplier), "Skill multiplier", DefaultValue: 0.5f),
+        OpinionMultiplier = new(nameof(OpinionMultiplier), "Opinion multiplier", DefaultValue: 0.5f);
+
+    public Toggle ValidateCapability = new(nameof(ValidateCapability), "Talking capability required", true),
+        AllowNotRelated = new(nameof(AllowNotRelated), "Allow not related", true),
+        AllowLoyal = new(nameof(AllowLoyal), "Allow unwavering loyal");
+
     public ModSettings()
     {
-        Elements = (elements = [
+        Elements = (elements =
+        [
             ValidateCapability,
             AllowNotRelated,
 #if RW_1_4_OR_GREATER
@@ -17,16 +28,6 @@ public sealed partial class ModSettings : Verse.ModSettings
             OpinionMultiplier
         ]).AsReadOnly();
     }
-
-    public Toggle
-        ValidateCapability = new(nameof(ValidateCapability), "Talking capability required", true),
-        AllowNotRelated = new(nameof(AllowNotRelated), "Allow not related", true),
-        AllowLoyal = new(nameof(AllowLoyal), "Allow unwavering loyal", false);
-    public Numeric<float>
-        MinDistanceFromEnemy = new(nameof(MinDistanceFromEnemy), "Minimum distance from enemy", DefaultValue: 40f),
-        RelationsMultiplier = new(nameof(RelationsMultiplier), "Relations multiplier", DefaultValue: 0.25f),
-        SkillMultiplier = new(nameof(SkillMultiplier), "Skill multiplier", DefaultValue: 0.5f),
-        OpinionMultiplier = new(nameof(OpinionMultiplier), "Opinion multiplier", DefaultValue: 0.5f);
 
     public void Draw(IElement element) => Draw(element, null);
 
